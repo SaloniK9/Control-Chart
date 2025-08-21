@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Control Chart Generator</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #f3e5f5, #e1f5fe);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 {
+      color: #4a148c;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: #fff;
+      padding: 20px;
+      border-radius: 15px;
+      box-shadow: 0px 6px 20px rgba(0,0,0,0.1);
+      max-width: 600px;
+      width: 100%;
+      margin-bottom: 30px;
+    }
+    label {
+      font-weight: bold;
+      color: #333;
+    }
+    textarea, button {
+      width: 100%;
+      padding: 10px;
+      margin-top: 5px;
+      margin-bottom: 15px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      font-size: 16px;
+    }
+    button {
+      background: #7b1fa2;
+      color: #fff;
+      cursor: pointer;
+      border: none;
+      transition: 0.3s;
+    }
+    button:hover {
+      background: #4a148c;
+    }
+    canvas {
+      max-width: 900px;
+      width: 100%;
+    }
+    #commentBox {
+      margin-top: 20px;
+      padding: 15px;
+      border-radius: 10px;
+      background: #f1f8e9;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+      max-width: 600px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Control Chart Generator</h1>
+  <div class="card">
+    <label for="data">Enter Values (comma separated):</label>
+    <textarea id="data" rows="3" placeholder="e.g., 12, 15, 14, 13, 16"></textarea>
+
+    <button onclick="generateChart()">Generate Control Chart</button>
+  </div>
+
+  <canvas id="chart"></canvas>
+  <div id="commentBox"></div>
+
+  <script>
+    let chart;
+
+    function generateChart() {
+      const rawData = document.getElementById("data").value.trim();
+      if (!rawData) return alert("Please enter some data.");
+
+      const values = rawData.split(",").map(x => parseFloat(x.trim())).filter(x => !isNaN(x));
+      if (values.length === 0) return alert("Invalid data.");
+
+      // Calculate c-bar (average)
+      const mean = values.reduce((a,b) => a+b, 0) / values.length;
+
+      // Control limits
+      const ucl = mean + 3 * Math.sqrt(mean);
+      const lcl = mean - 3 * Math.sqrt(mean);
+
+      const labels = values.map((_, i) => `Point ${i+1}`);
+
+      if (chart) chart.destroy();
+
+      const ctx = document.getElementById("chart").getContext("2d");
+      chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: 'Data Points',
+              data: values,
+              borderColor: '#7b1fa2',
+              backgroundColor: '#ba68c8',
+              tension: 0, // straight lines
+              fill: false
+            },
+            {
+              label: 'Mean (c̄)',
+              data: Array(values.length).fill(mean),
+              borderColor: '#0288d1',
+              borderDash: [5,5],
+              fill: false,
+              tension: 0
+            },
+            {
+              label: 'UCL',
+              data: Array(values.length).fill(ucl),
+              borderColor: '#d32f2f',
+              borderDash: [5,5],
+              fill: false,
+              tension: 0
+            },
+            {
+              label: 'LCL',
+              data: Array(values.length).fill(lcl),
+              borderColor: '#388e3c',
+              borderDash: [5,5],
+              fill: false,
+              tension: 0
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { position: 'top' },
+            title: { display: true, text: 'Control Chart' }
+          },
+          scales: {
+            y: {
+              beginAtZero: false
+            }
+          }
+        }
+      });
+
+      // Generate comments
+      let comment = `<b>Mean (c̄):</b> ${mean.toFixed(3)}<br>`;
+      comment += `<b>UCL:</b> ${ucl.toFixed(3)}<br>`;
+      comment += `<b>LCL:</b> ${lcl.toFixed(3)}<br><br>`;
+
+      const outOfControl = values.some(v => v > ucl || v < lcl);
+
+      if (outOfControl) {
+        comment += "⚠️ Some points are outside the control limits. The process is <b>not under control</b>.";
+      } else {
+        comment += "✅ All points are within control limits. The process is <b>under control</b>.";
+      }
+
+      document.getElementById("commentBox").innerHTML = comment;
+    }
+  </script>
+</body>
+</html>
